@@ -1,0 +1,12 @@
+# Output files
+app
+*.o
+**/build/
+*.log
+
+# Vscode stuff
+**/.vscode/
+
+# Deprecated code 
+*_dep*
+dep_*
