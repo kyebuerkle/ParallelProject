@@ -2,7 +2,7 @@
 
 This repo is for me to do my Parallel Processing Project for EELE 565
 
-The project proposal is in the PDF: [Parallel_Process_Project](./Parallel_Process_Project.pdf)
+The project proposal is in the PDF: [Parallel_Process_Project](./assets/Parallel_Process_Project.pdf)
 
 ##      General Overview
 
