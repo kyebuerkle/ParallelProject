@@ -4,13 +4,63 @@
     Main program
 */
 
+#include <stdio.h>
 #include <cstdlib>
-#include "logger.h"
+#include <ctime>
+#include <string>
+#include <opencv2/opencv.hpp>
+#include "logger_chat.h"
+#include "imagesoa.h"
 
-int main() {
-    Logger logger("app.log");
-    logger.log(INFO, "Application started.");
-    logger.log(WARNING, "Low memory warning.");
-    logger.log(ERROR, "Failed to load configuration.");
-    return 0;
+#define IMAGE_PATH "./assets/images/alexandra.jpg"
+#define OUTPUT_PATH "./assets/images/alaxandra2.jpg"
+
+int remove_main(Logger& logger, const int error_code = 0);
+
+int main() 
+{
+	// initializing logger and timer
+	Logger logger("app.log");
+	std::string clk_start_str = logger.clk_start_show();
+	logger.log(INFO, "Application started at: {}", clk_start_str);
+
+	// main script
+	cv::Mat raw_img = imread(IMAGE_PATH, cv::IMREAD_COLOR);
+	if (raw_img.empty())
+	{
+		logger.log(ERROR, "Unable to read image at path: {}", IMAGE_PATH);
+		std::cout << "Unable to read image at path: " << IMAGE_PATH << endl;
+		return remove_main(logger, 1);
+	}
+	logger.log(DEBUG, "Read image at path: {}", IMAGE_PATH);
+	logger.log(INFO, "Converting to SoA");
+	struct ImageSoA soa_img;
+	soa_img = to_soa_avx(raw_img, &logger);
+
+	logger.log(INFO, "Converting back to SoA");
+	cv::Mat new_img = to_mat_avx(soa_img, &logger);
+	if (new_img.empty())
+	{
+		logger.log(ERROR, "Unable to convert back to cv::Mat");
+		std::cout << "Unable to convert to cv::Mat" << endl;
+		return remove_main(logger, 1);
+	}
+
+	bool ret = cv::imwrite(OUTPUT_PATH, new_img);
+	if (ret == false)
+	{
+		logger.log(ERROR, "Unable to write image at path: {}", OUTPUT_PATH);
+		std::cout << "Unable to write image at path: " << OUTPUT_PATH << endl;
+		return remove_main(logger, 1);
+	}
+
+	return remove_main(logger);
+}
+
+int remove_main(Logger& logger, const int error_code)
+{
+	// Closing application
+	const std::string clk_total_str = logger.clk_end_show();
+	logger.log(INFO, "Application ended, total time: {}", clk_total_str);
+	return 0;
 }

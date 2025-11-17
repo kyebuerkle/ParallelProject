@@ -1,6 +1,8 @@
-# Compiler and flags
+# Compiler and flags (use -O3 or -O2 for optimization, use for final product)
 CXX = g++
-CXXFLAGS = -Wall -g --std=c++20
+OPENCV_FLAGS = $(shell pkg-config --cflags opencv4) -Wno-deprecated-enum-enum-conversion
+OPENCV_LIB = $(shell pkg-config --libs opencv4)
+CXXFLAGS = -g --std=c++20 $(OPENCV_FLAGS) -mavx2
 
 # Directories
 SRC_DIR = ./src
@@ -8,7 +10,7 @@ OBJ_DIR = ./build
 TARGET = app
 
 # Source and object files
-SRC_FILES = main.cpp logger.cpp
+SRC_FILES = main.cpp logger_chat.cpp imagesoa.cpp
 SRCS = $(addprefix $(SRC_DIR)/, $(SRC_FILES))
 OBJS = $(addprefix $(OBJ_DIR)/, $(SRC_FILES:.cpp=.o))
 
@@ -16,7 +18,7 @@ all: $(TARGET)
 
 # Link object files into executable
 $(TARGET): $(OBJS)
-	$(CXX) $(CXXFLAGS) -o $@ $^
+	$(CXX) $(CXXFLAGS) -o $@ $^ $(OPENCV_LIB)
 
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp | $(OBJ_DIR)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
