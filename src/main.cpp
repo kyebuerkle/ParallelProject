@@ -35,10 +35,10 @@ int main()
 	logger.log(DEBUG, "Read image at path: {}", IMAGE_PATH);
 	logger.log(INFO, "Converting to SoA");
 	struct ImageSoA soa_img;
-	soa_img = to_soa_avx(raw_img, &logger);
+	soa_img = to_soa_scalar(raw_img, &logger);
 
 	logger.log(INFO, "Converting back to SoA");
-	cv::Mat new_img = to_mat_avx(soa_img, &logger);
+	cv::Mat new_img = to_mat_scalar(soa_img, &logger);
 	if (new_img.empty())
 	{
 		logger.log(ERROR, "Unable to convert back to cv::Mat");
