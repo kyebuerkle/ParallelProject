@@ -9,6 +9,7 @@
 #include <ctime>
 #include <string>
 #include <opencv2/opencv.hpp>
+#include <omp.h>
 #include "logger_chat.h"
 #include "imagesoa.h"
 #include "gridsoa.hpp"
@@ -21,7 +22,9 @@ int remove_main(Logger& logger, const int error_code = 0);
 int main() 
 {
 	// cv is stuck using 1 thread so that I do the parallel processes
-	cv::setNumThreads(1)
+	cv::setNumThreads(1);
+	int grids_w = 3;
+	int grids_h = 3;
 	// initializing logger and timer
 	Logger logger("app.log");
 	std::string clk_start_str = logger.clk_start_show();
@@ -41,12 +44,29 @@ int main()
 	rgb_img = to_soa_scalar(raw_img, &logger);
 
 	// ----- Convert to Grids ------
+	int grid_width = rgb_img.width / grids_w;
+	int grid_height = rgb_img.height / grids_h;
+	auto tiles = split_into_grids(rgb_img, grid_width, grid_height);
 
 	// ----- Partition to threads ----------
+	#pragma omp parallel for
+	for (int i = 0; i < tiles.size(); ++i) 
+	{
+		struct GridRGB& t = tiles[i];
+		for (size_t p = 0; p < t.r.size(); ++p) 
+		{
+			// inversion filter
+			t.r[p] = 255 - t.r[p];
+			t.g[p] = 255 - t.g[p];
+			t.b[p] = 255 - t.b[p];
+		}
+	}
 
-	// ------ Convert back to image
+	// ------ Convert back to image -------
+	struct ImageRGB rgb_img2 = merge_grids(tiles, rgb_img.width, rgb_img.height);
+
 	logger.log(INFO, "Converting back to SoA");
-	cv::Mat new_img = to_mat_scalar(soa_img, &logger);
+	cv::Mat new_img = to_mat_scalar(rgb_img2, &logger);
 	if (new_img.empty())
 	{
 		logger.log(ERROR, "Unable to convert back to cv::Mat");

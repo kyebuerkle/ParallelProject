@@ -1,8 +1,8 @@
 # Compiler and flags (use -O3 or -O2 for optimization, use for final product)
 CXX = g++
-OPENCV_FLAGS = $(shell pkg-config --cflags opencv4) -Wno-deprecated-enum-enum-conversion
+OPENCV_FLAGS = $(shell pkg-config --cflags opencv4) -Wno-deprecated-enum-enum-conversion 
 OPENCV_LIB = $(shell pkg-config --libs opencv4)
-CXXFLAGS = -g --std=c++20 $(OPENCV_FLAGS) -mavx2
+CXXFLAGS = -g --std=c++20 $(OPENCV_FLAGS) -mavx2 -fopenmp
 
 # Directories
 SRC_DIR = ./src

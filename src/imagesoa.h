@@ -16,7 +16,7 @@
 struct ImageRGB {
 	std::vector<uint8_t> R, G, B;
 	int width, height;
-};
+	};
 
 /**
  * to_soa_avx - Uses AVX SIMD opperations to generate an ImageRGB
