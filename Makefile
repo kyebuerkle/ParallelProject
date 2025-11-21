@@ -14,10 +14,19 @@ SRC_FILES = main.cpp logger_chat.cpp imagesoa.cpp
 SRCS = $(addprefix $(SRC_DIR)/, $(SRC_FILES))
 OBJS = $(addprefix $(OBJ_DIR)/, $(SRC_FILES:.cpp=.o))
 
-all: $(TARGET)
+# single thread source to compare
+TARGET_S = app_s
+SRC_SINGLE = single_thread.cpp logger_chat.cpp imagesoa.cpp
+SRCS_S = $(addprefix $(SRC_DIR)/, $(SRC_SINGLE))
+OBJS_S = $(addprefix $(OBJ_DIR)/, $(SRC_SINGLE:.cpp=.o))
+
+all: $(TARGET) $(TARGET_S)
 
 # Link object files into executable
 $(TARGET): $(OBJS)
+	$(CXX) $(CXXFLAGS) -o $@ $^ $(OPENCV_LIB)
+
+$(TARGET_S): $(OBJS_S)
 	$(CXX) $(CXXFLAGS) -o $@ $^ $(OPENCV_LIB)
 
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp | $(OBJ_DIR)
@@ -31,5 +40,6 @@ clean:
 
 run: 
 	./$(TARGET)
+	./$(TARGET_S)
 
 .PHONY: all clean run
