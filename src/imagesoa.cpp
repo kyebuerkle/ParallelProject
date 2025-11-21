@@ -1,5 +1,5 @@
 /**	imagesoa.cpp
- * 	This script holds the ImageSOA struct that contains the RGB, width and height values of an image
+ * 	This script holds the ImageRGB struct that contains the RGB, width and height values of an image
  * 
  * This is derived from ChatGPT
  */
@@ -8,11 +8,11 @@
 #include "logger_chat.h"
 #include "imagesoa.h"
 
-ImageSoA to_soa_avx(const cv::Mat& img, Logger* logger)
+ImageRGB to_soa_avx(const cv::Mat& img, Logger* logger)
 {
 	CV_Assert(img.type() == CV_8UC3); // making sure it is RGB values of image
 
-	ImageSoA out;
+	ImageRGB out;
 	out.width = img.cols;
 	out.height = img.rows;
 	const size_t total = img.total();
@@ -93,7 +93,7 @@ ImageSoA to_soa_avx(const cv::Mat& img, Logger* logger)
 	return out;
 }
 
-cv::Mat to_mat_avx(const ImageSoA& soa, Logger* logger)
+cv::Mat to_mat_avx(const ImageRGB& soa, Logger* logger)
 {
 	//cv::Mat img(soa.height, soa.width, CV_8UC3, cv::Scalar(0));
 	cv::Mat img = cv::Mat::zeros(soa.height, soa.width, CV_8UC3);
@@ -165,11 +165,11 @@ cv::Mat to_mat_avx(const ImageSoA& soa, Logger* logger)
 	return img;
 }
 
-ImageSoA to_soa_scalar(const cv::Mat& img, Logger* logger)
+ImageRGB to_soa_scalar(const cv::Mat& img, Logger* logger)
 {
 	CV_Assert(img.type() == CV_8UC3); // ensure 8-bit, 3-channel image
 
-    ImageSoA result;
+    ImageRGB result;
     result.width  = img.cols;
     result.height = img.rows;
 
@@ -184,6 +184,7 @@ ImageSoA to_soa_scalar(const cv::Mat& img, Logger* logger)
     for (int y = 0; y < img.rows; y++) {
         const uint8_t* row = img.ptr<uint8_t>(y);
         for (int x = 0; x < img.cols; x++, idx++) {
+			// [b0, g0, r0, b1,, g1, r1, ...]
             result.B[idx] = row[x * 3 + 0]; // OpenCV stores BGR
             result.G[idx] = row[x * 3 + 1];
             result.R[idx] = row[x * 3 + 2];
@@ -193,7 +194,7 @@ ImageSoA to_soa_scalar(const cv::Mat& img, Logger* logger)
     return result;
 }
 
-cv::Mat to_mat_scalar(const ImageSoA& soa, Logger* logger)
+cv::Mat to_mat_scalar(const ImageRGB& soa, Logger* logger)
 {
     cv::Mat img = cv::Mat::zeros(soa.height, soa.width, CV_8UC3);
     const int rows = img.rows, cols = img.cols;

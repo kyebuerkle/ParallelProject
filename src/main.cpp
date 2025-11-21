@@ -11,6 +11,7 @@
 #include <opencv2/opencv.hpp>
 #include "logger_chat.h"
 #include "imagesoa.h"
+#include "gridsoa.hpp"
 
 #define IMAGE_PATH "./assets/images/alexandra.jpg"
 #define OUTPUT_PATH "./assets/images/alaxandra2.jpg"
@@ -19,12 +20,14 @@ int remove_main(Logger& logger, const int error_code = 0);
 
 int main() 
 {
+	// cv is stuck using 1 thread so that I do the parallel processes
+	cv::setNumThreads(1)
 	// initializing logger and timer
 	Logger logger("app.log");
 	std::string clk_start_str = logger.clk_start_show();
 	logger.log(INFO, "Application started at: {}", clk_start_str);
 
-	// main script
+	// ------ Convert to SOA
 	cv::Mat raw_img = imread(IMAGE_PATH, cv::IMREAD_COLOR);
 	if (raw_img.empty())
 	{
@@ -34,9 +37,14 @@ int main()
 	}
 	logger.log(DEBUG, "Read image at path: {}", IMAGE_PATH);
 	logger.log(INFO, "Converting to SoA");
-	struct ImageSoA soa_img;
-	soa_img = to_soa_scalar(raw_img, &logger);
+	struct ImageRGB rgb_img;
+	rgb_img = to_soa_scalar(raw_img, &logger);
 
+	// ----- Convert to Grids ------
+
+	// ----- Partition to threads ----------
+
+	// ------ Convert back to image
 	logger.log(INFO, "Converting back to SoA");
 	cv::Mat new_img = to_mat_scalar(soa_img, &logger);
 	if (new_img.empty())
