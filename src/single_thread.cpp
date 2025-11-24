@@ -23,8 +23,6 @@ int main()
 	int grids_h = 3;
 	// initializing logger and timer
 	Logger logger("app_s.log");
-	std::string clk_start_str = logger.clk_start_show();
-	logger.log(INFO, "Application started at: {}", clk_start_str);
 
 	// ------ Convert to SOA
 	cv::Mat raw_img = imread(IMAGE_PATH, cv::IMREAD_COLOR);
@@ -38,6 +36,9 @@ int main()
 	logger.log(INFO, "Converting to SoA");
 	struct ImageRGB rgb_img;
 	rgb_img = to_soa_scalar(raw_img, &logger);
+	logger.log(DEBUG, "Image height {}, width {}", rgb_img.height, rgb_img.width);
+	std::string clk_start_str = logger.clk_start_show();
+	logger.log(INFO, "Process started at: {}", clk_start_str);
 
 	// ----- main script ----------
 	for (size_t p = 0; p < rgb_img.R.size(); ++p)
@@ -73,6 +74,7 @@ int remove_main(Logger& logger, const int error_code)
 {
 	// Closing application
 	const std::string clk_total_str = logger.clk_end_show();
-	logger.log(INFO, "Application ended, total time: {}", clk_total_str);
+	const std::string clk_now_str = logger.clk_now_show();
+	logger.log(INFO, "Application ended, process time: {}, total time: {}", clk_total_str, clk_now_str);
 	return 0;
 }

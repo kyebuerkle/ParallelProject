@@ -9,6 +9,7 @@
 #ifndef GRIDSOA_HPP
 #define GRIDSOA_HPP
 
+#include <opencv2/opencv.hpp>
 #include "imagesoa.h"
 
 struct GridRGB {
@@ -83,4 +84,22 @@ ImageRGB merge_grids(const std::vector<GridRGB>& grids, int full_w, int full_h)
 	return img;
 }
 
+cv::Mat grid_to_mat(const GridRGB& grid)
+{
+	uint8_t* __restrict r = grid.r.data();
+	uint8_t* __restrict g = grid.g.data();
+	uint8_t* __restrict b = grid.b.data();
+	size_t n = grid.r.size();
+
+	cv::Mat mat(img.height, img.width, CV_8UC3);
+	for (int y = 0; y < img.height; y++) {
+		for (int x = 0; x < img.width; x++) {
+			int idx = y * img.width + x;
+			mat.at<cv::Vec3b>(y, x)[0] = b[idx];
+			mat.at<cv::Vec3b>(y, x)[1] = g[idx];
+			mat.at<cv::Vec3b>(y, x)[2] = r[idx];
+		}
+	}
+	return mat;
+}
 #endif // GRIDSOA_HPP

@@ -62,13 +62,26 @@ public:
 		}
 	}
 
-	std::string clk_start_show(){ return clk_start_str; }
+	std::string clk_start_show()
+	{ 
+		clk_start = std::clock();
+		clk_start_str = to_string(1000.0 * clk_start / CLOCKS_PER_SEC) + " ms";
+		return clk_start_str; 
+	}
 	std::string clk_end_show()
 	{ 
 		clk_end = std::clock();
     	clk_total_str = to_string(1000.0 * (clk_end - clk_start) / CLOCKS_PER_SEC) + " ms";
 		return clk_total_str;
 	}
+	std::string clk_now_show()
+	{
+		std::string ret = to_string(1000.0 * std::clock() / CLOCKS_PER_SEC) + " ms";
+		return ret;
+	}
+
+	std::clock_t clk_start;
+	std::clock_t clk_end;
 private:
 	ofstream logFile; // File stream for the log file
 
@@ -85,8 +98,6 @@ private:
 		}
 	}
 
-	std::clock_t clk_start;
-	std::clock_t clk_end;
 	std::string clk_start_str;
 	std::string clk_total_str;
 };

@@ -17,18 +17,34 @@
 #define IMAGE_PATH "./assets/images/alexandra.jpg"
 #define OUTPUT_PATH "./assets/images/alaxandra2.jpg"
 
-int remove_main(Logger& logger, const int error_code = 0);
+long remove_main(Logger& logger, const int error_code = 0);
+void process_grids(GridRGB& grid)
+{
+	// this tells the compiler that this vector is not used anywhere else
+	// and it won't overlap with other vals, or read/writes
+	uint8_t* __restrict r = grid.r.data();
+	uint8_t* __restrict g = grid.g.data();
+	uint8_t* __restrict b = grid.b.data();
+	size_t n = grid.r.size();
 
-int main() 
+	for (size_t p = 0; p < n; ++p) 
+	{
+		uint8_t rr = r[p];
+		uint8_t gg = g[p];
+		uint8_t bb = b[p];
+		// inversion filter
+		r[p] = 255 - rr;
+		g[p] = 255 - gg;
+		b[p] = 255 - bb;
+	}
+}
+
+long main_func(int grids_w = 10, int grids_h = 15) 
 {
 	// cv is stuck using 1 thread so that I do the parallel processes
 	cv::setNumThreads(1);
-	int grids_w = 3;
-	int grids_h = 3;
 	// initializing logger and timer
 	Logger logger("app.log");
-	std::string clk_start_str = logger.clk_start_show();
-	logger.log(INFO, "Application started at: {}", clk_start_str);
 
 	// ------ Convert to SOA
 	cv::Mat raw_img = imread(IMAGE_PATH, cv::IMREAD_COLOR);
@@ -42,28 +58,28 @@ int main()
 	logger.log(INFO, "Converting to SoA");
 	struct ImageRGB rgb_img;
 	rgb_img = to_soa_scalar(raw_img, &logger);
+	logger.log(DEBUG, "Image height {}, width {}", rgb_img.height, rgb_img.width);
 
+	std::string clk_start_str = logger.clk_start_show();
+	logger.log(INFO, "Process started at: {}", clk_start_str);
 	// ----- Convert to Grids ------
 	int grid_width = rgb_img.width / grids_w;
 	int grid_height = rgb_img.height / grids_h;
-	auto tiles = split_into_grids(rgb_img, grid_width, grid_height);
+	auto grids = split_into_grids(rgb_img, grid_width, grid_height);
+	logger.log(DEBUG, "Grid height {}, width {}", grid_height, grid_width);
 
 	// ----- Partition to threads ----------
-	#pragma omp parallel for
-	for (int i = 0; i < tiles.size(); ++i) 
+	#pragma omp parallel
 	{
-		struct GridRGB& t = tiles[i];
-		for (size_t p = 0; p < t.r.size(); ++p) 
+		#pragma omp for schedule(static)
+		for (int i = 0; i < grids.size(); ++i) 
 		{
-			// inversion filter
-			t.r[p] = 255 - t.r[p];
-			t.g[p] = 255 - t.g[p];
-			t.b[p] = 255 - t.b[p];
+			process_grids(grids[i]);
 		}
 	}
 
 	// ------ Convert back to image -------
-	struct ImageRGB rgb_img2 = merge_grids(tiles, rgb_img.width, rgb_img.height);
+	struct ImageRGB rgb_img2 = merge_grids(grids, rgb_img.width, rgb_img.height);
 
 	logger.log(INFO, "Converting back to SoA");
 	cv::Mat new_img = to_mat_scalar(rgb_img2, &logger);
@@ -85,10 +101,24 @@ int main()
 	return remove_main(logger);
 }
 
-int remove_main(Logger& logger, const int error_code)
+long remove_main(Logger& logger, const int error_code)
 {
 	// Closing application
 	const std::string clk_total_str = logger.clk_end_show();
-	logger.log(INFO, "Application ended, total time: {}", clk_total_str);
-	return 0;
+	const std::string clk_now_str = logger.clk_now_show();
+	logger.log(INFO, "Application ended, process time: {}, total time: {}", clk_total_str, clk_now_str);
+	const long process_time = (long)(logger.clk_end - logger.clk_start);
+	if (error_code == 0)
+		return process_time;
+	else
+		return (long)error_code;
+}
+
+int main2()
+{
+	long temp = main_func();
+	if (temp == 1)
+		return 1;
+	else
+		return 0;
 }

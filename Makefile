@@ -10,13 +10,13 @@ OBJ_DIR = ./build
 TARGET = app
 
 # Source and object files
-SRC_FILES = main.cpp logger_chat.cpp imagesoa.cpp
+SRC_FILES = main2.cpp main.cpp logger_chat.cpp imagesoa.cpp
 SRCS = $(addprefix $(SRC_DIR)/, $(SRC_FILES))
 OBJS = $(addprefix $(OBJ_DIR)/, $(SRC_FILES:.cpp=.o))
 
 # single thread source to compare
 TARGET_S = app_s
-SRC_SINGLE = single_thread.cpp logger_chat.cpp imagesoa.cpp
+SRC_SINGLE = optimal_grids.cpp main.cpp logger_chat.cpp imagesoa.cpp
 SRCS_S = $(addprefix $(SRC_DIR)/, $(SRC_SINGLE))
 OBJS_S = $(addprefix $(OBJ_DIR)/, $(SRC_SINGLE:.cpp=.o))
 
