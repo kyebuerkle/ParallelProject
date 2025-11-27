@@ -83,7 +83,7 @@ ImageRGB merge_grids(const std::vector<GridRGB>& grids, int full_w, int full_h)
 	}
 	return img;
 }
-
+/*
 cv::Mat grid_to_mat(const GridRGB& grid)
 {
 	uint8_t* __restrict r = grid.r.data();
@@ -101,5 +101,5 @@ cv::Mat grid_to_mat(const GridRGB& grid)
 		}
 	}
 	return mat;
-}
+}*/
 #endif // GRIDSOA_HPP

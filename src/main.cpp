@@ -15,7 +15,7 @@
 #include "gridsoa.hpp"
 
 #define IMAGE_PATH "./assets/images/alexandra.jpg"
-#define OUTPUT_PATH "./assets/images/alaxandra2.jpg"
+#define OUTPUT_PATH "./assets/images/alaxandra4.jpg"
 
 long remove_main(Logger& logger, const int error_code = 0);
 void process_grids(GridRGB& grid)
@@ -26,20 +26,47 @@ void process_grids(GridRGB& grid)
 	uint8_t* __restrict g = grid.g.data();
 	uint8_t* __restrict b = grid.b.data();
 	size_t n = grid.r.size();
+	int* __restrict width = &grid.width;
+	int* __restrict height = &grid.height;
 
-	for (size_t p = 0; p < n; ++p) 
-	{
-		uint8_t rr = r[p];
-		uint8_t gg = g[p];
-		uint8_t bb = b[p];
-		// inversion filter
-		r[p] = 255 - rr;
-		g[p] = 255 - gg;
-		b[p] = 255 - bb;
+	cv::Mat gray(*height, *width, CV_8UC1);
+
+	for (int y = 0; y < *height; ++y) {
+		for (int x = 0; x < *width; ++x) {
+			int ind = y * *width + x;
+
+			gray.at<uint8_t>(y, x) = uint8_t(0.299f * r[ind] + 0.587f * g[ind] + 0.114f * b[ind]);
+		}
 	}
+
+	cv::Mat canny(*height, *width, CV_8UC3);
+	cv::Canny(gray, canny, 50, 150, 3);
+
+	// convert back to grid
+	size_t idx = 0;
+	for (int y = 0; y < *height; y++) {
+        const uint8_t* row = canny.ptr<uint8_t>(y);
+        for (int x = 0; x < *width; x++, idx++) {
+			// [b0, g0, r0, b1,, g1, r1, ...]
+            b[idx] = row[x];
+            g[idx] = row[x];
+            r[idx] = row[x];
+
+			if (y >= *height-2 || y <= 2)
+			{
+				r[idx] = 255;
+				b[idx] = 255;
+			}
+			if (x >= *width-2 || x <= 2)
+			{
+				r[idx] = 255;
+				b[idx] = 255;
+			}
+        }
+    }
 }
 
-long main_func(int grids_w = 10, int grids_h = 15) 
+long main_func(std::string output_path, int grids_w = 10, int grids_h = 15) 
 {
 	// cv is stuck using 1 thread so that I do the parallel processes
 	cv::setNumThreads(1);
@@ -90,11 +117,11 @@ long main_func(int grids_w = 10, int grids_h = 15)
 		return remove_main(logger, 1);
 	}
 
-	bool ret = cv::imwrite(OUTPUT_PATH, new_img);
+	bool ret = cv::imwrite(output_path, new_img);
 	if (ret == false)
 	{
-		logger.log(ERROR, "Unable to write image at path: {}", OUTPUT_PATH);
-		std::cout << "Unable to write image at path: " << OUTPUT_PATH << endl;
+		logger.log(ERROR, "Unable to write image at path: {}", output_path);
+		std::cout << "Unable to write image at path: " << output_path << endl;
 		return remove_main(logger, 1);
 	}
 
@@ -116,7 +143,7 @@ long remove_main(Logger& logger, const int error_code)
 
 int main2()
 {
-	long temp = main_func();
+	long temp = main_func(OUTPUT_PATH);
 	if (temp == 1)
 		return 1;
 	else
