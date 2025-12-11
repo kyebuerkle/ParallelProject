@@ -1,7 +1,7 @@
 /* Kye Buerkle, 10/08/2025
-    main.cpp
+	main.cpp
 
-    Main program
+	Main program
 
 	process_grids
 */
@@ -33,8 +33,11 @@ void process_grids(GridRGB& grid)
 	uint8_t* __restrict g = grid.g.data();
 	uint8_t* __restrict b = grid.b.data();
 	size_t n = grid.r.size();
-	int width = grid.width;
-	int height = grid.height;
+	// gy, blur, Sobel, NMS all use padded data
+	int width  = grid.padded_w;
+	int height = grid.padded_h;
+	//int width = grid.width;
+	//int height = grid.height;
 
 	// checking if my vecotrs are the right size (core dumped)
 	const size_t expected = (size_t)width * height;
@@ -55,89 +58,89 @@ void process_grids(GridRGB& grid)
 	for (size_t i = 0; i < n; ++i)
 		gy[i] = uint8_t(0.299f * r[i] + 0.587f * g[i] + 0.114f * b[i]);
 
-    // -------------------------------------------------------------
-    // STEP 1: RGB → GRAYSCALE
-    // -------------------------------------------------------------
-    for (size_t i = 0; i < n; ++i)
-        gy[i] = uint8_t(0.299f * r[i] + 0.587f * g[i] + 0.114f * b[i]);
+	// -------------------------------------------------------------
+	// STEP 1: RGB → GRAYSCALE
+	// -------------------------------------------------------------
+	for (size_t i = 0; i < n; ++i)
+		gy[i] = uint8_t(0.299f * r[i] + 0.587f * g[i] + 0.114f * b[i]);
 
-    // -------------------------------------------------------------
-    // STEP 2: NOISE REDUCTION (Gaussian Blur)
-    // -------------------------------------------------------------
-    cv::Mat blurred(height, width, CV_8UC1);
+	// -------------------------------------------------------------
+	// STEP 2: NOISE REDUCTION (Gaussian Blur)
+	// -------------------------------------------------------------
+	cv::Mat blurred(height, width, CV_8UC1);
 
-    // 5x5 Gaussian kernel (standard canny choice)
-    const float G[5][5] =
-    {
-        { 2,  4,  5,  4, 2 },
-        { 4,  9, 12,  9, 4 },
-        { 5, 12, 15, 12, 5 },
-        { 4,  9, 12,  9, 4 },
-        { 2,  4,  5,  4, 2 }
-    };
-    const float Gsum = 159.0f; // sum of kernel
+	// 5x5 Gaussian kernel (standard canny choice)
+	const float G[5][5] =
+	{
+		{ 2,  4,  5,  4, 2 },
+		{ 4,  9, 12,  9, 4 },
+		{ 5, 12, 15, 12, 5 },
+		{ 4,  9, 12,  9, 4 },
+		{ 2,  4,  5,  4, 2 }
+	};
+	const float Gsum = 159.0f; // sum of kernel
 
-    for (int y = 2; y < height - 2; ++y)
-    {
-        for (int x = 2; x < width - 2; ++x)
-        {
-            float acc = 0.0f;
-            for (int ky = -2; ky <= 2; ++ky)
-                for (int kx = -2; kx <= 2; ++kx)
-                    acc += gy[(y + ky) * width + (x + kx)] * G[ky + 2][kx + 2];
+	for (int y = 2; y < height - 2; ++y)
+	{
+		for (int x = 2; x < width - 2; ++x)
+		{
+			float acc = 0.0f;
+			for (int ky = -2; ky <= 2; ++ky)
+				for (int kx = -2; kx <= 2; ++kx)
+					acc += gy[(y + ky) * width + (x + kx)] * G[ky + 2][kx + 2];
 
-            blurred.at<uint8_t>(y, x) = uint8_t(acc / Gsum);
-        }
-    }
+			blurred.at<uint8_t>(y, x) = uint8_t(acc / Gsum);
+		}
+	}
 
-    // -------------------------------------------------------------
-    // STEP 3: SOBEL GRADIENTS (Intensity + Direction)
-    // -------------------------------------------------------------
-    cv::Mat Gx(height, width, CV_32F);
-    cv::Mat Gy(height, width, CV_32F);
-    cv::Mat magnitude(height, width, CV_32F);
-    cv::Mat angle(height, width, CV_32F);
+	// -------------------------------------------------------------
+	// STEP 3: SOBEL GRADIENTS (Intensity + Direction)
+	// -------------------------------------------------------------
+	cv::Mat Gx(height, width, CV_32F);
+	cv::Mat Gy(height, width, CV_32F);
+	cv::Mat magnitude(height, width, CV_32F);
+	cv::Mat angle(height, width, CV_32F);
 
-    const int sx[3][3] =
-    {
-        { -1, 0, 1 },
-        { -2, 0, 2 },
-        { -1, 0, 1 }
-    };
+	const int sx[3][3] =
+	{
+		{ -1, 0, 1 },
+		{ -2, 0, 2 },
+		{ -1, 0, 1 }
+	};
 
-    const int sy[3][3] =
-    {
-        { -1,-2,-1 },
-        {  0, 0, 0 },
-        {  1, 2, 1 }
-    };
+	const int sy[3][3] =
+	{
+		{ -1,-2,-1 },
+		{  0, 0, 0 },
+		{  1, 2, 1 }
+	};
 
-    for (int y = 1; y < height - 1; ++y)
-    {
-        for (int x = 1; x < width - 1; ++x)
-        {
-            float gx = 0, gy_ = 0;
+	for (int y = 1; y < height - 1; ++y)
+	{
+		for (int x = 1; x < width - 1; ++x)
+		{
+			float gx = 0, gy_ = 0;
 
-            for (int ky = -1; ky <= 1; ++ky)
-                for (int kx = -1; kx <= 1; ++kx)
-                {
-                    float v = blurred.at<uint8_t>(y + ky, x + kx);
-                    gx += v * sx[ky + 1][kx + 1];
-                    gy_ += v * sy[ky + 1][kx + 1];
-                }
+			for (int ky = -1; ky <= 1; ++ky)
+				for (int kx = -1; kx <= 1; ++kx)
+				{
+					float v = blurred.at<uint8_t>(y + ky, x + kx);
+					gx += v * sx[ky + 1][kx + 1];
+					gy_ += v * sy[ky + 1][kx + 1];
+				}
 
-            Gx.at<float>(y, x) = gx;
-            Gy.at<float>(y, x) = gy_;
+			Gx.at<float>(y, x) = gx;
+			Gy.at<float>(y, x) = gy_;
 
 			// this is a long opperation, so i will use approximate
-            //float mag = std::sqrt(gx * gx + gy_ * gy_);
+			//float mag = std::sqrt(gx * gx + gy_ * gy_);
 			float ax = std::fabs(gx);
 			float ay = std::fabs(gy_);
-            magnitude.at<float>(y, x) = ax + ay;
+			magnitude.at<float>(y, x) = ax + ay;
 
 			// this is a long operation, so I won't use it
-            //float ang = std::atan2(gy_, gx) * 180.0 / CV_PI;
-            //if (ang < 0) ang += 180; // [0,180)
+			//float ang = std::atan2(gy_, gx) * 180.0 / CV_PI;
+			//if (ang < 0) ang += 180; // [0,180)
 
 			// Returns one of:
 			//   0, 45, 90, 135, 180, -45, -90, -135
@@ -161,128 +164,134 @@ void process_grids(GridRGB& grid)
 				else ang = -45;
 			}
 
-            angle.at<float>(y, x) = ang;
-        }
-    }
+			angle.at<float>(y, x) = ang;
+		}
+	}
 
-    // -------------------------------------------------------------
-    // STEP 4: NON-MAXIMUM SUPPRESSION (thin the edges)
-    // -------------------------------------------------------------
-    cv::Mat nms(height, width, CV_32F, cv::Scalar(0));
+	// -------------------------------------------------------------
+	// STEP 4: NON-MAXIMUM SUPPRESSION (thin the edges)
+	// -------------------------------------------------------------
+	cv::Mat nms(height, width, CV_32F, cv::Scalar(0));
 
-    for (int y = 1; y < height - 1; ++y)
-    {
-        for (int x = 1; x < width - 1; ++x)
-        {
-            float ang = angle.at<float>(y, x);
-            float mag = magnitude.at<float>(y, x);
+	for (int y = 1; y < height - 1; ++y)
+	{
+		for (int x = 1; x < width - 1; ++x)
+		{
+			float ang = angle.at<float>(y, x);
+			float mag = magnitude.at<float>(y, x);
 
-            float q = 0, r2 = 0;
+			float q = 0, r2 = 0;
 
-            // Quantize direction to 0°, 45°, 90°, 135°
-            if ((ang >= 0 && ang < 22.5) || (ang >= 157.5 && ang < 180))
-            {   // 0° → compare left/right
-                q = magnitude.at<float>(y, x + 1);
-                r2 = magnitude.at<float>(y, x - 1);
-            }
-            else if (ang >= 22.5 && ang < 67.5)
-            {   // 45° → compare diagonals
-                q = magnitude.at<float>(y + 1, x - 1);
-                r2 = magnitude.at<float>(y - 1, x + 1);
-            }
-            else if (ang >= 67.5 && ang < 112.5)
-            {   // 90° → compare up/down
-                q = magnitude.at<float>(y + 1, x);
-                r2 = magnitude.at<float>(y - 1, x);
-            }
-            else if (ang >= 112.5 && ang < 157.5)
-            {   // 135° → other diagonal
-                q = magnitude.at<float>(y - 1, x - 1);
-                r2 = magnitude.at<float>(y + 1, x + 1);
-            }
+			// Quantize direction to 0°, 45°, 90°, 135°
+			if ((ang >= 0 && ang < 22.5) || (ang >= 157.5 && ang < 180))
+			{   // 0° → compare left/right
+				q = magnitude.at<float>(y, x + 1);
+				r2 = magnitude.at<float>(y, x - 1);
+			}
+			else if (ang >= 22.5 && ang < 67.5)
+			{   // 45° → compare diagonals
+				q = magnitude.at<float>(y + 1, x - 1);
+				r2 = magnitude.at<float>(y - 1, x + 1);
+			}
+			else if (ang >= 67.5 && ang < 112.5)
+			{   // 90° → compare up/down
+				q = magnitude.at<float>(y + 1, x);
+				r2 = magnitude.at<float>(y - 1, x);
+			}
+			else if (ang >= 112.5 && ang < 157.5)
+			{   // 135° → other diagonal
+				q = magnitude.at<float>(y - 1, x - 1);
+				r2 = magnitude.at<float>(y + 1, x + 1);
+			}
 
-            // keep only if strict maximum
-            if (mag >= q && mag >= r2)
-                nms.at<float>(y, x) = mag;
-            else
-                nms.at<float>(y, x) = 0;
-        }
-    }
+			// keep only if strict maximum
+			if (mag >= q && mag >= r2)
+				nms.at<float>(y, x) = mag;
+			else
+				nms.at<float>(y, x) = 0;
+		}
+	}
 
-    // -------------------------------------------------------------
-    // STEP 5: DOUBLE THRESHOLD (low/high)
-    // -------------------------------------------------------------
-    const float highThresh = 50.0f;
-    const float lowThresh  = 20.0f;
+	// -------------------------------------------------------------
+	// STEP 5: DOUBLE THRESHOLD (low/high)
+	// -------------------------------------------------------------
+	const float highThresh = 50.0f;
+	const float lowThresh  = 20.0f;
 
-    cv::Mat edges(height, width, CV_8UC1, cv::Scalar(0));
+	cv::Mat edges(height, width, CV_8UC1, cv::Scalar(0));
 
-    const uint8_t STRONG = 255;
-    const uint8_t WEAK   = 50;
+	const uint8_t STRONG = 255;
+	const uint8_t WEAK   = 50;
 
-    for (int y = 0; y < height; ++y)
-    {
-        for (int x = 0; x < width; ++x)
-        {
-            float v = nms.at<float>(y, x);
+	for (int y = 0; y < height; ++y)
+	{
+		for (int x = 0; x < width; ++x)
+		{
+			float v = nms.at<float>(y, x);
 
-            if (v >= highThresh)      edges.at<uint8_t>(y, x) = STRONG;
-            else if (v >= lowThresh) edges.at<uint8_t>(y, x) = WEAK;
-            else                     edges.at<uint8_t>(y, x) = 0;
-        }
-    }
+			if (v >= highThresh)      edges.at<uint8_t>(y, x) = STRONG;
+			else if (v >= lowThresh) edges.at<uint8_t>(y, x) = WEAK;
+			else                     edges.at<uint8_t>(y, x) = 0;
+		}
+	}
 
-    // -------------------------------------------------------------
-    // STEP 6: HYSTERESIS (connect weak edges)
+	// -------------------------------------------------------------
+	// STEP 6: HYSTERESIS (connect weak edges)
 	// This processes uses the angle that was calculated, which takes a long time to process
-    // -------------------------------------------------------------
-    /*
+	// -------------------------------------------------------------
+	/*
 	bool changed = true;
-    while (changed)
-    {
-        changed = false;
+	while (changed)
+	{
+		changed = false;
 
-        for (int y = 1; y < height - 1; ++y)
-        {
-            for (int x = 1; x < width - 1; ++x)
-            {
-                if (edges.at<uint8_t>(y, x) == WEAK)
-                {
-                    bool strongNearby = false;
+		for (int y = 1; y < height - 1; ++y)
+		{
+			for (int x = 1; x < width - 1; ++x)
+			{
+				if (edges.at<uint8_t>(y, x) == WEAK)
+				{
+					bool strongNearby = false;
 
-                    for (int ky = -1; ky <= 1; ++ky)
-                        for (int kx = -1; kx <= 1; ++kx)
-                            if (edges.at<uint8_t>(y + ky, x + kx) == STRONG)
-                                strongNearby = true;
+					for (int ky = -1; ky <= 1; ++ky)
+						for (int kx = -1; kx <= 1; ++kx)
+							if (edges.at<uint8_t>(y + ky, x + kx) == STRONG)
+								strongNearby = true;
 
-                    if (strongNearby)
-                    {
-                        edges.at<uint8_t>(y, x) = STRONG;
-                        changed = true;
-                    }
-                    else
-                    {
-                        edges.at<uint8_t>(y, x) = 0;
-                    }
-                }
-            }
-        }
-    }
+					if (strongNearby)
+					{
+						edges.at<uint8_t>(y, x) = STRONG;
+						changed = true;
+					}
+					else
+					{
+						edges.at<uint8_t>(y, x) = 0;
+					}
+				}
+			}
+		}
+	}
 		*/
 
 	// -------------------------------------------------------------
-    // FINAL STEP: Write edges back into RGB grid
-    // -------------------------------------------------------------
+	// FINAL STEP: Write edges back into RGB grid
+	// -------------------------------------------------------------
 	const uint8_t* __restrict ed = edges.data;
-	for (size_t i = 0; i < n; ++i) 
+	for (int y = 0; y < grid.height; ++y)
 	{
-		uint8_t v = ed[i];
-		r[i] = v;
-		g[i] = v;
-		b[i] = v;
+		for (int x = 0; x < grid.width; ++x)
+		{
+			int pad_idx = (y + HALO) * grid.padded_w + (x + HALO);
+			int idx     = y * grid.width + x;
+
+			uint8_t v = ed[pad_idx];
+			grid.r[idx] = v;
+			grid.g[idx] = v;
+			grid.b[idx] = v;
+		}
 	}
 
-	/*
+	/* remove comments to mark out the edges around each grid
 	// marking the edges of each grid (purple)
 	size_t idx = 0;
 	for (size_t h = 0; h < height; ++h)
