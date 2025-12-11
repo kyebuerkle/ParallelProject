@@ -1,8 +1,10 @@
 # Output files
 app
+app_s
 *.o
 **/build/
 *.log
+assets/images/
 
 # Vscode stuff
 **/.vscode/
