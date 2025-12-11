@@ -18,11 +18,15 @@ struct GridRGB {
 	int height;
 	int x_offset;
 	int y_offset;
+
+	// padding to speerate grids in memory
+	alignas(64) char padding[64];
 	};
 
 std::vector<GridRGB> split_into_grids(const ImageRGB& img, int grid_w, int grid_h)
 {
 	std::vector<GridRGB> grids;
+	grids.reserve((img.width / grid_w + 1) * (img.height / grid_h + 1));
 
 	for (int ty = 0; ty < img.height; ty += grid_h)
 	{
@@ -37,26 +41,24 @@ std::vector<GridRGB> split_into_grids(const ImageRGB& img, int grid_w, int grid_
 			grid.x_offset = tx;
 			grid.y_offset = ty;
 
-			grid.r.reserve(tw * th);
-			grid.g.reserve(tw * th);
-			grid.b.reserve(tw * th);
+			grid.r.resize(tw * th);
+			grid.g.resize(tw * th);
+			grid.b.resize(tw * th);
 
-			// copy from original SoA
-			for (int y = 0; y < th; ++y)
-			{
-				size_t src_row_start = (size_t(img.width) * (ty + y)) + tx;
-				size_t count = size_t(tw);
-
-				grid.r.insert(grid.r.end(), img.R.begin() + src_row_start, img.R.begin() + src_row_start + count);
-				grid.g.insert(grid.g.end(), img.G.begin() + src_row_start, img.G.begin() + src_row_start + count);
-				grid.b.insert(grid.b.end(), img.B.begin() + src_row_start, img.B.begin() + src_row_start + count);
+			for (int y = 0; y < th; ++y) {
+				size_t src = size_t(img.width) * (ty + y) + tx;
+				size_t dst = size_t(tw) * y;
+				std::copy_n(&img.R[src], tw, &grid.r[dst]);
+				std::copy_n(&img.G[src], tw, &grid.g[dst]);
+				std::copy_n(&img.B[src], tw, &grid.b[dst]);
 			}
 
 			grids.push_back(std::move(grid));
 		}
 	}
-return grids;
+	return grids;
 }
+
 
 ImageRGB merge_grids(const std::vector<GridRGB>& grids, int full_w, int full_h)
 {
